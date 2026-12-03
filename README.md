@@ -246,7 +246,7 @@ arpeio/fastbcp:latest \
 The Docker image declares several volumes to organize data and configuration:
 
 ```dockerfile
-VOLUME ["/config", "/data", "/work", "/logs"]
+VOLUME ["/config", "/data", "/work", "/logs", "/index"]
 ```
 
 ### Volume configuration and access modes
@@ -257,6 +257,23 @@ VOLUME ["/config", "/data", "/work", "/logs"]
 | `/data`     | Input/output data directory                                         | **Read-many/Write-many**  | Stores imported or exported data files          |
 | `/work`     | Temporary working directory (container `WORKDIR`)                   | **Read-many/Write-many**  | Used internally for temporary processing        |
 | `/logs`     | Log output directory (per-run or aggregated logs)                   | **Read-many/Write-many**  | Stores runtime and execution logs               |
+| `/index`    | Index of the backups read by `backup_mssql` / `backup_rman` sources | **Read-many/Write-many**  | Lets the next exports from the same backup open in milliseconds |
+
+### Backup index (`/index`)
+
+With a `backup_mssql` or `backup_rman` source, the first export from a backup reads its structure, which can take minutes on a large compressed backup. FastBCP keeps the result in a small index file so that the next exports open in milliseconds.
+
+The image sets `FASTBCP_INDEX_DIR=/index` (FastBCP ≥ 1.6.6), a volume owned by the `fastbcp` user (UID 10001): no `chown` is needed. Mount a persistent volume there to keep the indexes between containers:
+
+```bash
+docker run --rm \
+  -v fastbcp-index:/index \
+  -v /path/to/backups:/data:ro \
+  arpeio/fastbcp:latest \
+  --connectiontype backup_mssql ...
+```
+
+To use another directory, override the variable (`-e FASTBCP_INDEX_DIR=/other/dir`) or set `adbc.arpemsbackup.index_dir` (`adbc.arpeorabackup.index_dir` for `backup_rman`) in `--sourceconnectstring`, which wins over the variable. With a bind mount, the host directory must be writable by UID 10001; otherwise FastBCP still runs but logs a warning and indexes the backup again at every run.
 
 ## Configuring FastBCP Logging with Custom Settings
 
