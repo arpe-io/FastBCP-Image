@@ -26,8 +26,12 @@ RUN set -eux; \
 
 # Useful directories
 WORKDIR /work
-RUN mkdir -p /config /data /logs /airflow/xcom \
- && chown -R ${USER}:${USER} /config /data /work /logs /airflow/xcom
+RUN mkdir -p /config /data /logs /index /airflow/xcom \
+ && chown -R ${USER}:${USER} /config /data /work /logs /index /airflow/xcom
+
+# Index of the backups opened by backup_mssql / backup_rman sources (FastBCP >= 1.6.6).
+# /index is a volume owned by the non-root user: mount it to keep the indexes between runs.
+ENV FASTBCP_INDEX_DIR=/index
 
 # Copy the FastBCP Linux x64 binary (downloaded by CI at repo root)
 COPY --chown=${USER}:${USER} FastBCP /usr/local/bin/FastBCP
@@ -43,7 +47,7 @@ LABEL org.opencontainers.image.title="FastBCP (CLI) - Runtime Docker Image" \
       org.opencontainers.image.source="https://github.com/aetperf/FastBCP-Image" \
       org.opencontainers.image.licenses="Proprietary"
 
-VOLUME ["/config", "/data", "/work", "/logs"]
+VOLUME ["/config", "/data", "/work", "/logs", "/index"]
 
 USER ${USER}
 ENTRYPOINT ["/usr/local/bin/FastBCP"]
